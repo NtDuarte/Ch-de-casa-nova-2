@@ -11,7 +11,7 @@ for (let i = 1; i <= 10; i++) {
     galeria.appendChild(img);
 }
 
-// 2. Lista de Itens (Foco Chá de Casa Nova)
+// 2. Lista de Itens
 const itens = [
     { nome: "Jogo de Panelas Antiaderente", setor: "Cozinha" },
     { nome: "Faqueiro Completo", setor: "Cozinha" },
@@ -70,19 +70,20 @@ const itens = [
     { nome: "Lixeira de Cozinha", setor: "Lavanderia" }
 ];
 
-// 3. Gerar Lista Permanente (Filtra direto da planilha)
+// 3. Gerar Lista Permanente
 async function carregarEGerarLista() {
     const container = document.getElementById('lista-setores');
-    container.innerHTML = '<p>Sincronizando presentes com a base de dados...</p>';
+    container.innerHTML = '<p>Sincronizando presentes...</p>';
     
     let itensReservados = [];
     try {
-        const response = await fetch(scriptURL);
+        // Adicionamos um timestamp na URL para evitar cache do navegador
+        const response = await fetch(`${scriptURL}?t=${new Date().getTime()}`);
         if (response.ok) {
             itensReservados = await response.json(); 
         }
     } catch (e) {
-        console.warn("Google fora do ar, carregando lista completa.");
+        console.warn("Erro na sincronização:", e);
     }
 
     container.innerHTML = '';
@@ -101,8 +102,8 @@ async function carregarEGerarLista() {
         grid.className = 'grid-presentes';
 
         itens.filter(i => i.setor === cat).forEach(item => {
-            // VERIFICAÇÃO PERMANENTE: Se o nome do item existir na planilha, ele é escondido
-            const jaReservado = itensReservados.some(r => r[0] === item.nome);
+            // Se o nome do item estiver em QUALQUER linha da planilha, ele não aparece
+            const jaReservado = itensReservados.some(r => r[0].trim().toLowerCase() === item.nome.trim().toLowerCase());
 
             if (!jaReservado) {
                 const card = document.createElement('div');
@@ -138,10 +139,10 @@ async function avisarNoZap(item) {
     const msg = encodeURIComponent(`Olá Northon e Maria Clara! Me chamo ${nomeConvidado} e escolhi o presente "${item}" para o chá de vocês.`);
     const urlZap = `https://wa.me/${numero}?text=${msg}`;
 
-    // 1. Abre o Zap primeiro
+    // 1. Abre o Zap
     window.open(urlZap, '_blank');
 
-    // 2. Tenta avisar o Google de forma "silenciosa"
+    // 2. Envia para o Google
     fetch(scriptURL, {
         method: 'POST',
         mode: 'no-cors',
@@ -152,24 +153,16 @@ async function avisarNoZap(item) {
         })
     }).catch(e => console.log("Erro ao salvar:", e));
 
-    // 3. Efeito visual imediato no card
+    // 3. Efeito visual imediato
     const cards = document.querySelectorAll('.card-item');
     cards.forEach(card => {
         if (card.querySelector('h4').innerText === item) {
             card.style.transition = "all 0.6s ease";
             card.style.opacity = "0";
             card.style.transform = "scale(0.8)";
-            setTimeout(() => { 
-                card.innerHTML = `<div style="text-align:center;">
-                                    <p style="color:green; font-weight:bold;">✅ Reservado!</p>
-                                    <small>Obrigado, ${nomeConvidado}!</small>
-                                  </div>`;
-                card.style.opacity = "1";
-                card.style.transform = "scale(1)";
-            }, 600);
+            setTimeout(() => { card.style.display = 'none'; }, 600);
         }
     });
 }
 
-// Inicia a lista
 carregarEGerarLista();
