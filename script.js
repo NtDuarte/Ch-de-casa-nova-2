@@ -11,7 +11,7 @@ for (let i = 1; i <= 10; i++) {
     galeria.appendChild(img);
 }
 
-// 2. Lista de Itens (Sua lista completa)
+// 2. Lista de Itens (Foco Chá de Casa Nova)
 const itens = [
     { nome: "Jogo de Panelas Antiaderente", setor: "Cozinha" },
     { nome: "Faqueiro Completo", setor: "Cozinha" },
@@ -70,14 +70,13 @@ const itens = [
     { nome: "Lixeira de Cozinha", setor: "Lavanderia" }
 ];
 
-// 3. Gerar Lista com Verificação de Reserva
+// 3. Gerar Lista Permanente (Filtra direto da planilha)
 async function carregarEGerarLista() {
     const container = document.getElementById('lista-setores');
-    container.innerHTML = '<p>Carregando presentes...</p>';
+    container.innerHTML = '<p>Sincronizando presentes com a base de dados...</p>';
     
     let itensReservados = [];
     try {
-        // Tenta buscar no Google, mas se demorar mais de 3 segundos, ele pula
         const response = await fetch(scriptURL);
         if (response.ok) {
             itensReservados = await response.json(); 
@@ -88,8 +87,6 @@ async function carregarEGerarLista() {
 
     container.innerHTML = '';
     const categorias = [...new Set(itens.map(i => i.setor))];
-    const agora = new Date().getTime();
-    const umDiaEmMs = 24 * 60 * 60 * 1000;
 
     categorias.forEach(cat => {
         const section = document.createElement('div');
@@ -104,10 +101,10 @@ async function carregarEGerarLista() {
         grid.className = 'grid-presentes';
 
         itens.filter(i => i.setor === cat).forEach(item => {
-            const reserva = itensReservados.find(r => r[0] === item.nome);
-            const estaReservado = reserva && (agora - reserva[1] < umDiaEmMs);
+            // VERIFICAÇÃO PERMANENTE: Se o nome do item existir na planilha, ele é escondido
+            const jaReservado = itensReservados.some(r => r[0] === item.nome);
 
-            if (!estaReservado) {
+            if (!jaReservado) {
                 const card = document.createElement('div');
                 card.className = 'card-item';
                 card.innerHTML = `
@@ -127,25 +124,24 @@ async function carregarEGerarLista() {
 
 // 4. Função avisarNoZap 
 async function avisarNoZap(item) {
-    const nomeConvidado = prompt(`Excelente escolha!\n\nPara reservar o item "${item}", digite seu nome:`);
+    const nomeConvidado = prompt(`Excelente escolha!\n\nPara confirmar o item "${item}", digite seu nome:`);
     
     if (!nomeConvidado || nomeConvidado.trim() === "") {
         alert("O nome é necessário para reservar o presente.");
         return;
     }
 
-    const confirmacao = confirm(`${nomeConvidado}, confirmar a reserva do item "${item}" por 24h?`);
+    const confirmacao = confirm(`${nomeConvidado}, confirmar a escolha do item "${item}"?`);
     if (!confirmacao) return;
 
-    // PREPARA O ZAP ANTES
     const numero = "5521970799370"; 
     const msg = encodeURIComponent(`Olá Northon e Maria Clara! Me chamo ${nomeConvidado} e escolhi o presente "${item}" para o chá de vocês.`);
     const urlZap = `https://wa.me/${numero}?text=${msg}`;
 
-    // Abre o Zap PRIMEIRO para garantir que o redirecionamento aconteça
+    // 1. Abre o Zap primeiro
     window.open(urlZap, '_blank');
 
-    // Tenta avisar o Google de forma "silenciosa"
+    // 2. Tenta avisar o Google de forma "silenciosa"
     fetch(scriptURL, {
         method: 'POST',
         mode: 'no-cors',
@@ -156,7 +152,7 @@ async function avisarNoZap(item) {
         })
     }).catch(e => console.log("Erro ao salvar:", e));
 
-    // Efeito visual imediato no card
+    // 3. Efeito visual imediato no card
     const cards = document.querySelectorAll('.card-item');
     cards.forEach(card => {
         if (card.querySelector('h4').innerText === item) {
